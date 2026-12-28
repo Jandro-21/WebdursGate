@@ -152,6 +152,43 @@ Véase `ARBOL_ISSUES.md` (épcas 0-8, criterios de aceptación y orden de ataque
 - Un jugador no puede mover tokens ajenos ni trucar tiradas desde el cliente.
 - Funciona en el PC de Alejandro (i3, 8 GB, GT 730) sin sufrir.
 
+## Estado de las épicas
+
+| Épica | Nombre | Estado |
+|-------|--------|--------|
+| 0 | Base del proyecto | ✅ Completa |
+| 1 | Cuentas | ✅ Completa |
+| 2 | Salas/partidas | ✅ Completa |
+| 3 | Tablero en tiempo real | ✅ Completa |
+| 4 | Dados y chat | ✅ Completa |
+| 5 | Fichas | ✅ Completa |
+| 6 | Herramientas de mesa | ✅ Completa |
+| 7 | Extras de máster | ✅ Completa |
+| 8 | Portfolio y pulido | ✅ Completa |
+
+## Arquitectura
+
+```
+Frontend (Vercel) ──REST/WebSocket──> Backend (Cloudflare Workers)
+                                        │
+       ┌────────────────────────────────┼────────────────────────────────┐
+       │                                │                                │
+    D1 (SQLite)                    Durable Object                   R2
+   (usuarios, partidas,           (estado vivo por sala,         (mapas, tokens,
+    miembros, escenas, tokens,    WebSocket nativo, hibernación)  avatares)
+     fichas, mensajes)             un objeto por sala
+       │                                │
+    KV                              WebSocket nativo
+   (caché, sesiones)               (menos de 1s de latencia)
+```
+
+## Flujo de datos clave
+
+1. **Autenticación**: JWT firmado con HMAC-SHA256, contraseñas con PBKDF2 (WebCrypto). Token en localStorage.
+2. **Movimiento de token**: Cliente envía `token:move` → Durable Object valida permiso (dueño o máster) → persiste en D1 → difunde `token:updated` a todos los clientes de la sala.
+3. **Tirada de dados**: Cliente envía notación → Servidor tira con `crypto.getRandomValues` → guarda en D1 → difunde a la sala (con filtro de ocultas para no-máster).
+4. **Iniciativa**: Máster agrega/quita tokens → `nextTurn` rota el turno → se difunde a todos.
+
 ## Licencia
 
 MIT

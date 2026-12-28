@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuthStore } from './store/authStore';
 import { api } from './services/api';
 import Login from './components/Login';
+import Landing from './components/Landing';
 import GameList from './components/GameList';
 import GameCreate from './components/GameCreate';
 import Perfil from './components/Perfil';
@@ -9,7 +10,7 @@ import Room from './components/Room';
 
 export default function App() {
   const { isAuthenticated, loading, init, logout, user } = useAuthStore();
-  const [view, setView] = useState(isAuthenticated ? 'lobby' : 'auth');
+  const [view, setView] = useState(isAuthenticated ? 'lobby' : 'landing');
   const [roomGameId, setRoomGameId] = useState(null);
 
   // Inicializar sesión desde token guardado al montar
@@ -20,7 +21,7 @@ export default function App() {
   // Cuando la sesión se resuelve, ajustar la vista
   useEffect(() => {
     if (!loading) {
-      setView(isAuthenticated ? 'lobby' : 'auth');
+      setView(isAuthenticated ? 'lobby' : 'landing');
     }
   }, [isAuthenticated, loading]);
 
@@ -31,7 +32,7 @@ export default function App() {
 
   const handleLogout = () => {
     logout();
-    setView('auth');
+    setView('landing');
     setRoomGameId(null);
   };
 
@@ -45,7 +46,23 @@ export default function App() {
     );
   }
 
-  if (view === 'auth') return <Login onLogin={handleLogin} />;
+  if (view === 'landing') return <Landing onEnterDemo={() => setView('demo')} onLogin={handleLogin} />;
+  if (view === 'demo') {
+    // Demo sin registro: usar un gameId fijo de demostración
+    return (
+      <div className="lobby">
+        <header className="topbar">
+          <h1>Mesa de rol — Demo</h1>
+          <span>Modo demostración (sin guardar)</span>
+          <button onClick={() => setView('landing')}>Salir</button>
+        </header>
+        <main>
+          <p style={{ color: '#94a3b8' }}>Modo demostración: explora el tablero sin guardar cambios.</p>
+        </main>
+        <Room gameId="demo" onLeave={() => setView('landing')} />
+      </div>
+    );
+  }
   return (
     <div className="lobby">
       <header className="topbar">
@@ -68,6 +85,5 @@ export default function App() {
 }
 
 function getTokenFromStore() {
-  // El token se lee directamente de localStorage vía el servicio de auth
   return localStorage.getItem('mesa_de_rol_token');
 }
