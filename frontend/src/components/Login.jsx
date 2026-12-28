@@ -4,7 +4,6 @@ import { useAuthStore } from '../store/authStore';
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [loading, setLoading] = useState(false);
   const login = useAuthStore((s) => s.login);
@@ -19,7 +18,7 @@ export default function Login({ onLogin }) {
       if (mode === 'login') {
         await login({ email, password });
       } else {
-        await register({ email, password, name });
+        await register({ email, password });
       }
       onLogin();
     } catch {
@@ -38,17 +37,6 @@ export default function Login({ onLogin }) {
       <div className="login-card">
         <h1>{mode === 'login' ? 'Iniciar sesión' : 'Registrarse'}</h1>
         <form onSubmit={handleSubmit} className="login-form">
-          {mode === 'register' && (
-            <>
-              <label>Nombre visible</label>
-              <input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Tu nombre"
-              />
-            </>
-          )}
           <label>Email</label>
           <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="correo@ejemplo.com" />
           <label>Contraseña</label>

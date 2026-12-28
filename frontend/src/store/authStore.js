@@ -71,12 +71,12 @@ export const useAuthStore = create(
         }
       },
 
-      register: async ({ email, password, name }) => {
+      register: async ({ email, password }) => {
         set({ loading: true, error: null });
         try {
-          await api.register({ email, password, name });
+          await api.register({ email, password });
           // Luego autenticamos
-          return get().login({ email, password, name });
+          return get().login({ email, password });
         } catch (err) {
           const msg = err.data?.error || err.message || 'Error al registrarse';
           set({ error: msg, loading: false });

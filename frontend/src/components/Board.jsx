@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Stage, Layer, Rect, Image, Text, Group, Line, Circle } from 'react-konva';
-import Konva from 'konva';
 import { useRoomStore } from '../store/roomStore';
+import { send } from '../services/ws';
 
 const GRID_COLOR = '#e5e7eb';
 const GRID_LINE = 1;
@@ -17,7 +17,6 @@ export default function Board() {
   const stageRef = useRef(null);
   const layerRef = useRef(null);
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
-  const [dragPos, setDragPos] = useState(null); // { x, y } del token arrastrado localmente
 
   // Dimensiones del canvas
   const width = window.innerWidth;
@@ -36,8 +35,11 @@ export default function Board() {
     const token = e.target;
     if (!token || !token.id()) return;
     const pos = token.getClientRect ? { x: token.x(), y: token.y() } : null;
-    // Notificar al store con la intención (el servidor confirmará/rechazará)
-    updateToken(token.id(), { x: Math.round(pos.x / 10) * 10, y: Math.round(pos.y / 10) * 10 });
+    const x = Math.round(pos.x / 10) * 10;
+    const y = Math.round(pos.y / 10) * 10;
+    // Intención local (inmediata) + enviar al servidor para validación y difusión
+    updateToken(token.id(), { x, y });
+    send({ type: 'token:move', tokenId: token.id(), x, y });
   }, [updateToken]);
 
   const gridSize = scene?.gridSize ?? 40;

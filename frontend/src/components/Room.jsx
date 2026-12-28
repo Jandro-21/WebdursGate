@@ -1,36 +1,45 @@
 import { useEffect, useState } from 'react';
 import { useRoomStore } from '../store/roomStore';
-import { connect, subscribe, send, disconnect, isConnected } from '../services/ws';
+import { useAuthStore } from '../store/authStore';
+import { connect, disconnect } from '../services/ws';
 import { api } from '../services/api';
 import Board from './Board';
 import Chat from './Chat';
 import DiceRoller from './DiceRoller';
 import CharSheet from './CharSheet';
+import MembersList from './MembersList';
+import SceneSelector from './SceneSelector';
 
 export default function Room({ gameId, onLeave }) {
-  const [connected, setConnected] = useState(false);
+  const { user } = useAuthStore();
   const store = useRoomStore();
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Cargar estado inicial de la partida (REST)
+    // Identificar usuario en el store de sala
+    store.setGameId(gameId);
+    store.setUser(user);
+
+    // Cargar estado inicial por REST
     api.getGame(gameId)
       .then((game) => {
         store.setGame(game);
         store.setMembers(game.members || []);
       })
-      .catch((err) => store.setError(err.message || 'No se pudo cargar la partida'));
+      .catch((err) => setError(err.message || 'No se pudo cargar la partida'));
 
     api.listScenes(gameId).then((scenes) => {
       if (scenes.length) store.setScene(scenes[0]);
-    });
-    api.listTokens(gameId, store.sceneId || '').then((tokens) => store.setTokens(tokens));
-    api.listSheets(gameId).then(store.setSheets);
-    api.listRolls(gameId).then((rolls) => store.setRolls(rolls));
-    api.listMessages(gameId).then((msgs) => store.setMessages(msgs));
+    }).catch(() => {});
 
-    // Conectar WebSocket (Durable Object por sala)
-    const user = { id: store.user?.id, name: store.user?.name, role: store.user?.role };
-    connect(gameId, user, (msg) => {
+    // WebSocket (Durable Object por sala)
+    const wsUser = {
+      id: user?.id,
+      name: user?.name,
+      role: user?.role,
+    };
+    connect(gameId, wsUser, (msg) => {
       switch (msg.type) {
         case 'state':
           store.setScene(msg.scene);
@@ -39,7 +48,15 @@ export default function Room({ gameId, onLeave }) {
           setConnected(true);
           break;
         case 'token:updated':
-          store.updateToken(msg.tokenId, { x: msg.x, y: msg.y, hp: msg.hp, mp: msg.mp });
+          store.updateToken(msg.tokenId, {
+            x: msg.x,
+            y: msg.y,
+            hp: msg.hp,
+            mp: msg.mp,
+            maxHp: msg.maxHp,
+            maxMp: msg.maxMp,
+            name: msg.name,
+          });
           break;
         case 'member:joined':
         case 'member:left':
@@ -52,28 +69,25 @@ export default function Room({ gameId, onLeave }) {
         case 'chat':
           store.addMessage(msg.message);
           break;
+        case 'scene:changed':
+          store.setScene(msg.scene);
+          store.setTokens(msg.tokens || []);
+          break;
         case 'error':
-          store.setError(msg.message);
+          setError(msg.message);
           break;
         default:
           break;
       }
     });
 
-    // Suscribirse a cambios del store y reenviar intenciones al servidor
-    const unsub = subscribe('state:sync', (m) => send(m));
-
     return () => {
-      unsub();
       disconnect();
       setConnected(false);
     };
-  }, [gameId]);
+  }, [gameId, user]);
 
-  // Enviar intención de mover token cuando el store lo notifica
-  useEffect(() => {
-    // Esto se maneja via onDragEnd en Board llamando a ws.send directamente
-  }, []);
+  const isMaster = user?.role === 'master';
 
   return (
     <div className="room">
@@ -90,14 +104,8 @@ export default function Room({ gameId, onLeave }) {
       </header>
       <div className="room-body">
         <aside className="sidebar">
-          <h3>Miembros</h3>
-          <ul>
-            {(store.members || []).map((m) => (
-              <li key={m.id} className={`member ${m.role === 'master' ? 'master' : ''}`}>
-                {m.name} {m.role === 'master' && '(Máster)'} {m.online ? '●' : '○'}
-              </li>
-            ))}
-          </ul>
+          <MembersList gameId={gameId} />
+          {isMaster && <SceneSelector gameId={gameId} />}
           <DiceRoller gameId={gameId} />
           <CharSheet gameId={gameId} />
         </aside>

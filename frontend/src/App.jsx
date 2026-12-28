@@ -10,6 +10,7 @@ import Room from './components/Room';
 export default function App() {
   const { isAuthenticated, loading, init, logout, user } = useAuthStore();
   const [view, setView] = useState(isAuthenticated ? 'lobby' : 'auth');
+  const [roomGameId, setRoomGameId] = useState(null);
 
   // Inicializar sesión desde token guardado al montar
   useEffect(() => {
@@ -31,6 +32,7 @@ export default function App() {
   const handleLogout = () => {
     logout();
     setView('auth');
+    setRoomGameId(null);
   };
 
   if (loading) {
@@ -54,10 +56,13 @@ export default function App() {
         </div>
       </header>
       <main>
-        <GameCreate onCreated={() => setView('room')} />
-        <GameList onJoin={(gameId) => setView('room')} />
+        <GameCreate onCreated={(id) => { setRoomGameId(id); setView('room'); }} />
+        <GameList onJoin={(id) => { setRoomGameId(id); setView('room'); }} />
         <Perfil />
       </main>
+      {view === 'room' && roomGameId && (
+        <Room gameId={roomGameId} onLeave={() => { setView('lobby'); setRoomGameId(null); }} />
+      )}
     </div>
   );
 }

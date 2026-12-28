@@ -14,6 +14,8 @@ export const useRoomStore = create((set) => ({
   connected: false,
   error: null,
 
+  setGameId: (gameId) => set({ gameId }),
+  setUser: (user) => set({ user }),
   setGame: (game) => set({ game }),
   setMembers: (members) => set({ members }),
   setScene: (scene) => set({ scene, sceneId: scene.id }),
