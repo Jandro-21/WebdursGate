@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Stage, Layer, Rect, Image, Text, Group, Line, Circle } from 'react-konva';
 import { useRoomStore } from '../store/roomStore';
 import { api, send } from '../services/ws';
+import { screenToWorld, snapToGrid } from '../utils/coords';
 
 const GRID_COLOR = '#e5e7eb';
 const GRID_LINE = 1;
@@ -50,15 +51,15 @@ export default function Board() {
     let x = token.x();
     let y = token.y();
     if (snap) {
-      x = Math.round(x / gridSize) * gridSize;
-      y = Math.round(y / gridSize) * gridSize;
+      x = snapToGrid(x, gridSize);
+      y = snapToGrid(y, gridSize);
       token.position({ x, y });
     }
     const rx = Math.round(x / 10) * 10;
     const ry = Math.round(y / 10) * 10;
     updateToken(token.id(), { x: rx, y: ry });
     send({ type: 'token:move', tokenId: token.id(), x: rx, y: ry });
-  }, [updateToken, send, snap, gridSize]);
+  }, [updateToken, snap, gridSize]);
 
   const dragBounds = {
     x: [0, gridSize * MAP_TILES],
@@ -76,6 +77,21 @@ export default function Board() {
         scaleX={transform.scale}
         scaleY={transform.scale}
         draggable
+        onWheel={(e) => {
+          e.evt.preventDefault();
+          const delta = -e.evt.deltaY * 0.001;
+          const newScale = Math.min(Math.max(transform.scale + delta, 0.4), 3);
+          // Hacer zoom hacia la posición del cursor
+          const mouseX = e.evt.clientX;
+          const mouseY = e.evt.clientY;
+          const before = screenToWorld(mouseX, mouseY, transform);
+          setTransform((t) => ({
+            ...t,
+            scale: newScale,
+            x: mouseX - before.x * newScale,
+            y: mouseY - before.y * newScale,
+          }));
+        }}
         onDragEnd={(e) => {
           const stage = e.target;
           setTransform((t) => ({ ...t, x: stage.x(), y: stage.y() }));
