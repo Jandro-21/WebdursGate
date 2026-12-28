@@ -190,6 +190,9 @@ export default function Board() {
                 {t.masterOnly && (
                   <Circle x={25} y={-35} radius={6} fill="#f59e0b" stroke="#fff" strokeWidth={1} listening={false} />
                 )}
+                {!canMove && (
+                  <Circle x={-25} y={-35} radius={6} fill="#ef4444" stroke="#fff" strokeWidth={1} listening={false} />
+                )}
               </Group>
             );
           })}
