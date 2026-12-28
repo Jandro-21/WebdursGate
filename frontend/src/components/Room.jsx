@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useRoomStore } from '../store/roomStore';
 import { useAuthStore } from '../store/authStore';
-import { connect, disconnect } from '../services/ws';
+import { connect, disconnect, subscribe } from '../services/ws';
 import { api } from '../services/api';
 import Board from './Board';
 import Chat from './Chat';
@@ -10,6 +10,11 @@ import CharSheet from './CharSheet';
 import MembersList from './MembersList';
 import SceneSelector from './SceneSelector';
 import TokenCreator from './TokenCreator';
+import InitiativeTracker from './InitiativeTracker';
+import MeasureTool from './MeasureTool';
+import DrawTool from './DrawTool';
+import AreaTemplates from './AreaTemplates';
+import TokenStatus from './TokenStatus';
 
 export default function Room({ gameId, onLeave }) {
   const { user } = useAuthStore();
@@ -18,11 +23,9 @@ export default function Room({ gameId, onLeave }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Identificar usuario en el store de sala
     store.setGameId(gameId);
     store.setUser(user);
 
-    // Cargar estado inicial por REST
     api.getGame(gameId)
       .then((game) => {
         store.setGame(game);
@@ -34,7 +37,6 @@ export default function Room({ gameId, onLeave }) {
       if (scenes.length) store.setScene(scenes[0]);
     }).catch(() => {});
 
-    // WebSocket (Durable Object por sala)
     const wsUser = {
       id: user?.id,
       name: user?.name,
@@ -50,13 +52,9 @@ export default function Room({ gameId, onLeave }) {
           break;
         case 'token:updated':
           store.updateToken(msg.tokenId, {
-            x: msg.x,
-            y: msg.y,
-            hp: msg.hp,
-            mp: msg.mp,
-            maxHp: msg.maxHp,
-            maxMp: msg.maxMp,
-            name: msg.name,
+            x: msg.x, y: msg.y, hp: msg.hp, mp: msg.mp,
+            maxHp: msg.maxHp, maxMp: msg.maxMp, name: msg.name,
+            status_effects: msg.status_effects,
           });
           break;
         case 'member:joined':
@@ -74,6 +72,10 @@ export default function Room({ gameId, onLeave }) {
           store.setScene(msg.scene);
           store.setTokens(msg.tokens || []);
           break;
+        case 'initiative:updated':
+          setInitiative(msg.initiative || []);
+          setCurrentTurn(msg.current_turn || null);
+          break;
         case 'error':
           break;
         default:
@@ -87,7 +89,10 @@ export default function Room({ gameId, onLeave }) {
     };
   }, [gameId, user]);
 
+  const [initiative, setInitiative] = useState([]);
+  const [currentTurn, setCurrentTurn] = useState(null);
   const isMaster = user?.role === 'master';
+  const activeToken = store.tokens.find((t) => t.id === store.selectedTokenId) || null;
 
   return (
     <div className="room">
@@ -109,6 +114,14 @@ export default function Room({ gameId, onLeave }) {
           {isMaster && store.sceneId && (
             <TokenCreator gameId={gameId} sceneId={store.sceneId} />
           )}
+          <InitiativeTracker
+            gameId={gameId}
+            initiative={initiative}
+            currentTurn={currentTurn}
+          />
+          <MeasureTool gameId={gameId} sceneId={store.sceneId} gridSize={store.scene?.gridSize || 40} />
+          <DrawTool gameId={gameId} sceneId={store.sceneId} />
+          <AreaTemplates gameId={gameId} sceneId={store.sceneId} />
           <DiceRoller gameId={gameId} />
           <CharSheet gameId={gameId} />
         </aside>
@@ -119,6 +132,12 @@ export default function Room({ gameId, onLeave }) {
           <Chat gameId={gameId} />
         </section>
       </div>
+      {activeToken && (
+        <div className="token-status-panel">
+          <TokenStatus gameId={gameId} sceneId={store.sceneId} token={activeToken} />
+          <button onClick={() => store.setSelectedTokenId(null)}>Cerrar</button>
+        </div>
+      )}
     </div>
   );
 }

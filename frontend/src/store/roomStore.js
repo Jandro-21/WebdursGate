@@ -13,6 +13,7 @@ export const useRoomStore = create((set) => ({
   messages: [],      // chat
   connected: false,
   error: null,
+  selectedTokenId: null,
 
   setGameId: (gameId) => set({ gameId }),
   setUser: (user) => set({ user }),
@@ -23,8 +24,9 @@ export const useRoomStore = create((set) => ({
   setSheets: (sheets) => set({ sheets }),
   setRolls: (rolls) => set({ rolls }),
   setMessages: (messages) => set({ messages }),
+  setSelectedTokenId: (id) => set({ selectedTokenId: id }),
 
-  // Actualización de un token (movimiento, barras, etc.) desde el servidor
+  // Actualización de un token (movimiento, barras, estados, etc.) desde el servidor
   updateToken: (tokenId, patch) =>
     set((state) => ({
       tokens: state.tokens.map((t) => (t.id === tokenId ? { ...t, ...patch } : t)),

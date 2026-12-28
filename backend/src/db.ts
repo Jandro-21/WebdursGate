@@ -247,3 +247,76 @@ export async function transferMaster(db: DB, gameId: string, newMasterId: string
   await db.prepare("UPDATE members SET role = 'master' WHERE game_id = ? AND user_id = ?").bind(gameId, newMasterId).run();
   return db.prepare('UPDATE games SET master_id = ? WHERE id = ? RETURNING *').bind(newMasterId, gameId).run();
 }
+
+// ---------- Iniciativa / turnos ----------
+
+export async function listInitiative(db: DB, gameId: string) {
+  return db
+    .prepare(
+      'SELECT i.id, i.token_id, i.name, i.initiative_value, i.turn_order, t.name as token_name, t.owner_id FROM initiative i LEFT JOIN tokens t ON t.id = i.token_id WHERE i.game_id = ? ORDER BY i.turn_order ASC'
+    )
+    .bind(gameId)
+    .all() as Promise<{ results: any[] }>;
+}
+
+export async function setInitiative(db: DB, gameId: string, tokenId: string, name: string, initiativeValue: number, requesterId: string, isMaster: boolean) {
+  const token = await db.prepare('SELECT owner_id FROM tokens WHERE id = ? AND game_id = ?').bind(tokenId, gameId).first() as any;
+  if (!token) return { error: 'not_found', status: 404 };
+  if (!isMaster && token.owner_id !== requesterId) return { error: 'no_permission', status: 403 };
+
+  const existing = await db.prepare('SELECT id FROM initiative WHERE game_id = ? AND token_id = ?').bind(gameId, tokenId).first() as any;
+  if (existing) {
+    return db
+      .prepare('UPDATE initiative SET name = ?, initiative_value = ? WHERE id = ? RETURNING *')
+      .bind(name, initiativeValue, existing.id)
+      .run();
+  }
+  // Calcular turn_order como el siguiente disponible
+  const { results: all } = await db.prepare('SELECT MAX(turn_order) as max_order FROM initiative WHERE game_id = ?').bind(gameId).all() as any;
+  const nextOrder = (all[0]?.max_order ?? -1) + 1;
+  return db
+    .prepare(
+      "INSERT INTO initiative (id, game_id, token_id, name, initiative_value, turn_order) VALUES (lower(hex(randomblob(16))), ?, ?, ?, ?, ?) RETURNING *"
+    )
+    .bind(gameId, tokenId, name, initiativeValue, nextOrder)
+    .run();
+}
+
+export async function removeInitiative(db: DB, gameId: string, tokenId: string, requesterId: string, isMaster: boolean) {
+  const token = await db.prepare('SELECT owner_id FROM tokens WHERE id = ? AND game_id = ?').bind(tokenId, gameId).first() as any;
+  if (!token) return { error: 'not_found', status: 404 };
+  if (!isMaster && token.owner_id !== requesterId) return { error: 'no_permission', status: 403 };
+  return db.prepare('DELETE FROM initiative WHERE game_id = ? AND token_id = ?').bind(gameId, tokenId).run();
+}
+
+export async function nextTurn(db: DB, gameId: string, requesterId: string, isMaster: boolean) {
+  if (!isMaster) return { error: 'no_permission', status: 403 };
+  const { results: all } = await db
+    .prepare('SELECT id, turn_order FROM initiative WHERE game_id = ? ORDER BY turn_order ASC')
+    .bind(gameId)
+    .all() as any;
+  if (!all.length) return { error: 'empty', status: 400 };
+  const count = all.length;
+  // El primer turno actual pasa al final (turn_order = max + 1), el resto se desplaza -1
+  const maxOrder = Math.max(...all.map((r: any) => r.turn_order));
+  const firstId = all[0].id;
+  await db.prepare('UPDATE initiative SET turn_order = turn_order - 1 WHERE game_id = ?').bind(gameId).run();
+  await db.prepare('UPDATE initiative SET turn_order = ? WHERE id = ?').bind(maxOrder, firstId).run();
+  const { results: updated } = await db
+    .prepare('SELECT * FROM initiative WHERE game_id = ? ORDER BY turn_order ASC')
+    .bind(gameId)
+    .all() as any;
+  return { current_turn: updated[0], initiative: updated };
+}
+
+// ---------- Estados alterados en tokens ----------
+
+export async function updateTokenStatus(db: DB, gameId: string, sceneId: string, tokenId: string, statusEffects: string[], requesterId: string, isMaster: boolean) {
+  const token = await db.prepare('SELECT owner_id FROM tokens WHERE id = ? AND game_id = ? AND scene_id = ?').bind(tokenId, gameId, sceneId).first() as any;
+  if (!token) return { error: 'not_found', status: 404 };
+  if (!isMaster && token.owner_id !== requesterId) return { error: 'no_permission', status: 403 };
+  return db
+    .prepare('UPDATE tokens SET status_effects = ? WHERE id = ? AND game_id = ? AND scene_id = ? RETURNING *')
+    .bind(JSON.stringify(statusEffects), tokenId, gameId, sceneId)
+    .run();
+}

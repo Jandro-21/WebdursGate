@@ -58,6 +58,13 @@ export const api = {
   listTokens: (gameId, sceneId) => request(`/games/${gameId}/scenes/${sceneId}/tokens`),
   createToken: (gameId, sceneId, body) => request(`/games/${gameId}/scenes/${sceneId}/tokens`, { method: 'POST', body: JSON.stringify(body) }),  updateToken: (gameId, sceneId, tokenId, body) => request(`/games/${gameId}/scenes/${sceneId}/tokens/${tokenId}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteToken: (gameId, sceneId, tokenId) => request(`/games/${gameId}/scenes/${sceneId}/tokens/${tokenId}`, { method: 'DELETE' }),
+  updateTokenStatus: (gameId, sceneId, tokenId, body) => request(`/games/${gameId}/scenes/${sceneId}/tokens/${tokenId}/status`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+  // Iniciativa / turnos
+  listInitiative: (gameId) => request(`/games/${gameId}/initiative`),
+  setInitiative: (gameId, body) => request(`/games/${gameId}/initiative`, { method: 'POST', body: JSON.stringify(body) }),
+  removeInitiative: (gameId, tokenId) => request(`/games/${gameId}/initiative/${tokenId}`, { method: 'DELETE' }),
+  nextTurn: (gameId) => request(`/games/${gameId}/initiative/next`, { method: 'POST' }),
 
   // Fichas
   listSheets: (gameId) => request(`/games/${gameId}/sheets`),

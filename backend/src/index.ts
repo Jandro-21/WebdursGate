@@ -27,7 +27,8 @@ import {
   listGamesForUser, listScenes, createScene, updateScene, setActiveScene, listTokens,
   createToken, updateToken, deleteToken, listSheets, createSheet, updateSheet,
   deleteSheet, linkSheetToToken, createMessage, listMessages, kickMember,
-  transferMaster,
+  transferMaster, listInitiative, setInitiative, removeInitiative, nextTurn,
+  updateTokenStatus,
 } from './db';
 import { authMiddleware } from './middleware/auth';
 import type { AppEnv, Env } from './env';
@@ -250,6 +251,65 @@ export default new Hono<AppEnv>()
     const res = await deleteToken(env.DB, c.req.param('id'), c.req.param('sceneId'), c.req.param('tokenId'), String(user.sub), isMaster);
     if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
     return c.json({ ok: true });
+  })
+
+  // ---------- Iniciativa / turnos ----------
+  .get('/games/:id/initiative', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const { results } = await listInitiative(env.DB, c.req.param('id'));
+    return c.json(results.map((i: any) => ({
+      id: i.id, tokenId: i.token_id, name: i.name, initiativeValue: i.initiative_value,
+      turnOrder: i.turn_order, tokenName: i.token_name, ownerId: i.owner_id,
+    })));
+  })
+
+  .post('/games/:id/initiative', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    const isMaster = game.master_id === String(user.sub);
+    const { tokenId, name, initiativeValue } = await c.req.json<{ tokenId: string; name?: string; initiativeValue?: number }>();
+    if (!tokenId) return c.json({ error: 'token_requerido' }, 400);
+    const res = await setInitiative(env.DB, c.req.param('id'), tokenId, name || 'Token', initiativeValue ?? 0, String(user.sub), isMaster);
+    if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
+    return c.json({ ok: true });
+  })
+
+  .delete('/games/:id/initiative/:tokenId', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    const isMaster = game.master_id === String(user.sub);
+    const res = await removeInitiative(env.DB, c.req.param('id'), c.req.param('tokenId'), String(user.sub), isMaster);
+    if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
+    return c.json({ ok: true });
+  })
+
+  .post('/games/:id/initiative/next', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    const isMaster = game.master_id === String(user.sub);
+    const res = await nextTurn(env.DB, c.req.param('id'), String(user.sub), isMaster);
+    if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
+    return c.json({ ok: true, ...res });
+  })
+
+  // ---------- Estados alterados en tokens ----------
+  .patch('/games/:id/scenes/:sceneId/tokens/:tokenId/status', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    const isMaster = game.master_id === String(user.sub);
+    const { statusEffects } = await c.req.json<{ statusEffects: string[] }>();
+    if (!Array.isArray(statusEffects)) return c.json({ error: 'statusEffects_requerido' }, 400);
+    const res = await updateTokenStatus(env.DB, c.req.param('id'), c.req.param('sceneId'), c.req.param('tokenId'), statusEffects, String(user.sub), isMaster);
+    if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
+    return c.json({ ok: true, token: res });
   })
 
   // ---------- Fichas ----------
