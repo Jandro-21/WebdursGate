@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Stage, Layer, Rect, Image, Text, Group, Line, Circle } from 'react-konva';
 import { useRoomStore } from '../store/roomStore';
-import { send } from '../services/ws';
+import { api, send } from '../services/ws';
 
 const GRID_COLOR = '#e5e7eb';
 const GRID_LINE = 1;
+const MAP_TILES = 25; // cuántas casillas de rejilla se dibujan a cada lado
 
 /**
  * Tablero compartido: escena de Konva con rejilla, cámara (zoom/pan) y tokens.
@@ -15,35 +16,54 @@ const GRID_LINE = 1;
 export default function Board() {
   const { scene, tokens, user, game, updateToken } = useRoomStore();
   const stageRef = useRef(null);
-  const layerRef = useRef(null);
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
 
-  // Dimensiones del canvas
   const width = window.innerWidth;
   const height = window.innerHeight;
 
-  // Ajustar cámara al montar / cambiar de escena
+  const gridSize = scene?.gridSize ?? 40;
+  const showGrid = scene?.showGrid !== false;
+  const snap = scene?.snap !== false;
+  const isMaster = game?.masterId === user?.id;
+
+  // Centrar cámara al montar / cambiar de escena
   useEffect(() => {
     if (!scene) return;
-    // Centrar cámara sobre el mapa (estimado por gridSize * tamaño razonable)
     setTransform({ x: width / 2, y: height / 2, scale: 1 });
-  }, [scene]);
+  }, [scene, width, height]);
 
-  // Mover token localmente (arrastre). Se envía intención al servidor;
-  // el servidor valida y difunde la posición final.
+  // Actualizar configuración de rejilla en el servidor (solo máster)
+  const updateSceneConfig = useCallback(async (patch) => {
+    if (!isMaster) return;
+    try {
+      await api.updateScene(String(scene?.id), patch);
+    } catch {
+      // el servidor ya respondió con el error; se ignora en UI
+    }
+  }, [isMaster, scene?.id]);
+
+  // Mover token: arrastre local inmediato + intención al servidor.
+  // Si snap está activo, la posición final se ajusta al grid más cercano.
   const onDragEnd = useCallback((e) => {
     const token = e.target;
     if (!token || !token.id()) return;
-    const pos = token.getClientRect ? { x: token.x(), y: token.y() } : null;
-    const x = Math.round(pos.x / 10) * 10;
-    const y = Math.round(pos.y / 10) * 10;
-    // Intención local (inmediata) + enviar al servidor para validación y difusión
-    updateToken(token.id(), { x, y });
-    send({ type: 'token:move', tokenId: token.id(), x, y });
-  }, [updateToken]);
+    let x = token.x();
+    let y = token.y();
+    if (snap) {
+      x = Math.round(x / gridSize) * gridSize;
+      y = Math.round(y / gridSize) * gridSize;
+      token.position({ x, y });
+    }
+    const rx = Math.round(x / 10) * 10;
+    const ry = Math.round(y / 10) * 10;
+    updateToken(token.id(), { x: rx, y: ry });
+    send({ type: 'token:move', tokenId: token.id(), x: rx, y: ry });
+  }, [updateToken, send, snap, gridSize]);
 
-  const gridSize = scene?.gridSize ?? 40;
-  const showGrid = scene?.showGrid !== false;
+  const dragBounds = {
+    x: [0, gridSize * MAP_TILES],
+    y: [0, gridSize * MAP_TILES],
+  };
 
   return (
     <div className="board-wrapper" style={{ width, height, position: 'relative', overflow: 'hidden', background: '#111827' }}>
@@ -57,38 +77,35 @@ export default function Board() {
         scaleY={transform.scale}
         draggable
         onDragEnd={(e) => {
-          // Pan de cámara: actualizar transform al soltar el arrastre del fondo
           const stage = e.target;
           setTransform((t) => ({ ...t, x: stage.x(), y: stage.y() }));
         }}
       >
-        <Layer ref={layerRef}>
+        <Layer>
           {/* Fondo del mapa */}
           {scene?.mapUrl && (
             <Image
               image={new Image()}
               x={0}
               y={0}
-              width={gridSize * 20}
-              height={gridSize * 20}
-              onLoad={(e) => {
-                e.target.image.src = scene.mapUrl;
-              }}
+              width={gridSize * MAP_TILES}
+              height={gridSize * MAP_TILES}
+              onLoad={(e) => { e.target.image.src = scene.mapUrl; }}
             />
           )}
 
           {/* Rejilla configurable */}
           {showGrid && (
             <>
-              {[...Array(25)].map((_, i) => (
+              {[...Array(MAP_TILES + 1)].map((_, i) => (
                 <React.Fragment key={`v${i}`}>
                   <Line
-                    points={[i * gridSize, 0, i * gridSize, gridSize * 25]}
+                    points={[i * gridSize, 0, i * gridSize, gridSize * MAP_TILES]}
                     stroke={GRID_COLOR}
                     strokeWidth={GRID_LINE}
                   />
                   <Line
-                    points={[0, i * gridSize, gridSize * 25, i * gridSize]}
+                    points={[0, i * gridSize, gridSize * MAP_TILES, i * gridSize]}
                     stroke={GRID_COLOR}
                     strokeWidth={GRID_LINE}
                   />
@@ -100,12 +117,7 @@ export default function Board() {
           {/* Tokens */}
           {tokens.map((t) => {
             const isMine = t.ownerId === user?.id;
-            const isMaster = game?.masterId === user?.id;
             const canMove = isMine || isMaster;
-            const dragBounds = {
-              x: [0, gridSize * 25],
-              y: [0, gridSize * 25],
-            };
             return (
               <Group
                 key={t.id}
@@ -139,6 +151,16 @@ export default function Board() {
                     cornerRadius={2}
                   />
                 )}
+                {t.mp !== undefined && (
+                  <Rect
+                    x={-30}
+                    y={-30}
+                    width={(t.mp / t.maxMp) * 60 || 0}
+                    height={6}
+                    fill="#3b82f6"
+                    cornerRadius={2}
+                  />
+                )}
                 <Text
                   x={-30}
                   y={22}
@@ -163,12 +185,38 @@ export default function Board() {
         <button title="Acercar" onClick={() => setTransform((t) => ({ ...t, scale: Math.min(t.scale + 0.2, 3) }))}>+</button>
         <button title="Alejar" onClick={() => setTransform((t) => ({ ...t, scale: Math.max(t.scale - 0.2, 0.4) }))}>−</button>
         <button title="Centrar" onClick={() => setTransform({ x: width / 2, y: height / 2, scale: transform.scale })}>↱</button>
-        <label>
-          <input type="checkbox" checked={showGrid} onChange={(e) => {}} /> Rejilla
-        </label>
-        <label>
-          Tamaño: <input type="number" defaultValue={gridSize} min="20" max="100" step="5" />
-        </label>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 12 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '12px', color: '#94a3b8' }}>
+            <input
+              type="checkbox"
+              checked={showGrid}
+              onChange={(e) => updateSceneConfig({ show_grid: e.target.checked })}
+            />
+            Rejilla
+          </label>
+          <label style={{ fontSize: '12px', color: '#94a3b8', marginLeft: 6 }}>
+            Tamaño:
+            <input
+              type="number"
+              value={gridSize}
+              onChange={(e) => updateSceneConfig({ grid_size: parseInt(e.target.value, 10) })}
+              min="10"
+              max="200"
+              step="5"
+              style={{ width: 50, fontSize: '12px' }}
+              disabled={!isMaster}
+            />
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '12px', color: '#94a3b8', marginLeft: 6 }}>
+            <input
+              type="checkbox"
+              checked={snap}
+              onChange={(e) => updateSceneConfig({ snap: e.target.checked })}
+              disabled={!isMaster}
+            />
+            Snap
+          </label>
+        </div>
       </div>
     </div>
   );
