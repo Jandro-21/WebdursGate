@@ -10,9 +10,5 @@
   ],
   "routes": [
     { "src": "/(.*)", "dest": "frontend/dist/index.html" }
-  ],
-  "env": {
-    "VITE_API_URL": "@mesa-de-rol-api-url",
-    "VITE_WS_URL": "@mesa-de-rol-ws-url"
-  }
+  ]
 }
