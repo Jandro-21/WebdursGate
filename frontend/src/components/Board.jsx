@@ -1,0 +1,173 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { Stage, Layer, Rect, Image, Text, Group, Line, Circle } from 'react-konva';
+import Konva from 'konva';
+import { useRoomStore } from '../store/roomStore';
+
+const GRID_COLOR = '#e5e7eb';
+const GRID_LINE = 1;
+
+/**
+ * Tablero compartido: escena de Konva con rejilla, cámara (zoom/pan) y tokens.
+ * Las posiciones de los tokens se sincronizan vía WebSocket (Durable Object).
+ * El cliente aplica lo que el servidor reenvía; el movimiento local se envía
+ * como intención y el servidor valida permisos antes de difundir.
+ */
+export default function Board() {
+  const { scene, tokens, user, game, updateToken } = useRoomStore();
+  const stageRef = useRef(null);
+  const layerRef = useRef(null);
+  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
+  const [dragPos, setDragPos] = useState(null); // { x, y } del token arrastrado localmente
+
+  // Dimensiones del canvas
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+
+  // Ajustar cámara al montar / cambiar de escena
+  useEffect(() => {
+    if (!scene) return;
+    // Centrar cámara sobre el mapa (estimado por gridSize * tamaño razonable)
+    setTransform({ x: width / 2, y: height / 2, scale: 1 });
+  }, [scene]);
+
+  // Mover token localmente (arrastre). Se envía intención al servidor;
+  // el servidor valida y difunde la posición final.
+  const onDragEnd = useCallback((e) => {
+    const token = e.target;
+    if (!token || !token.id()) return;
+    const pos = token.getClientRect ? { x: token.x(), y: token.y() } : null;
+    // Notificar al store con la intención (el servidor confirmará/rechazará)
+    updateToken(token.id(), { x: Math.round(pos.x / 10) * 10, y: Math.round(pos.y / 10) * 10 });
+  }, [updateToken]);
+
+  const gridSize = scene?.gridSize ?? 40;
+  const showGrid = scene?.showGrid !== false;
+
+  return (
+    <div className="board-wrapper" style={{ width, height, position: 'relative', overflow: 'hidden', background: '#111827' }}>
+      <Stage
+        ref={stageRef}
+        width={width}
+        height={height}
+        x={transform.x}
+        y={transform.y}
+        scaleX={transform.scale}
+        scaleY={transform.scale}
+        draggable
+        onDragEnd={(e) => {
+          // Pan de cámara: actualizar transform al soltar el arrastre del fondo
+          const stage = e.target;
+          setTransform((t) => ({ ...t, x: stage.x(), y: stage.y() }));
+        }}
+      >
+        <Layer ref={layerRef}>
+          {/* Fondo del mapa */}
+          {scene?.mapUrl && (
+            <Image
+              image={new Image()}
+              x={0}
+              y={0}
+              width={gridSize * 20}
+              height={gridSize * 20}
+              onLoad={(e) => {
+                e.target.image.src = scene.mapUrl;
+              }}
+            />
+          )}
+
+          {/* Rejilla configurable */}
+          {showGrid && (
+            <>
+              {[...Array(25)].map((_, i) => (
+                <React.Fragment key={`v${i}`}>
+                  <Line
+                    points={[i * gridSize, 0, i * gridSize, gridSize * 25]}
+                    stroke={GRID_COLOR}
+                    strokeWidth={GRID_LINE}
+                  />
+                  <Line
+                    points={[0, i * gridSize, gridSize * 25, i * gridSize]}
+                    stroke={GRID_COLOR}
+                    strokeWidth={GRID_LINE}
+                  />
+                </React.Fragment>
+              ))}
+            </>
+          )}
+
+          {/* Tokens */}
+          {tokens.map((t) => {
+            const isMine = t.ownerId === user?.id;
+            const isMaster = game?.masterId === user?.id;
+            const canMove = isMine || isMaster;
+            const dragBounds = {
+              x: [0, gridSize * 25],
+              y: [0, gridSize * 25],
+            };
+            return (
+              <Group
+                key={t.id}
+                x={t.x}
+                y={t.y}
+                draggable={canMove}
+                dragBoundFunc={(pos) => ({
+                  x: Math.min(Math.max(pos.x, dragBounds.x[0]), dragBounds.x[1]),
+                  y: Math.min(Math.max(pos.y, dragBounds.y[0]), dragBounds.y[1]),
+                })}
+                onDragEnd={onDragEnd}
+              >
+                {t.imageUrl && (
+                  <Image
+                    image={new Image()}
+                    x={-30}
+                    y={-40}
+                    width={60}
+                    height={60}
+                    onLoad={(e) => { e.target.image.src = t.imageUrl; }}
+                  />
+                )}
+                <Rect x={-30} y={-40} width={60} height={10} fill="rgba(0,0,0,0.4)" />
+                {t.hp !== undefined && (
+                  <Rect
+                    x={-30}
+                    y={-40}
+                    width={(t.hp / t.maxHp) * 60 || 0}
+                    height={10}
+                    fill="#ef4444"
+                    cornerRadius={2}
+                  />
+                )}
+                <Text
+                  x={-30}
+                  y={22}
+                  text={t.name}
+                  fill="#fff"
+                  fontSize={12}
+                  align="center"
+                  width={60}
+                  listening={false}
+                />
+                {t.masterOnly && (
+                  <Circle x={25} y={-35} radius={6} fill="#f59e0b" stroke="#fff" strokeWidth={1} listening={false} />
+                )}
+              </Group>
+            );
+          })}
+        </Layer>
+      </Stage>
+
+      {/* Controles de cámara y rejilla */}
+      <div className="board-controls">
+        <button title="Acercar" onClick={() => setTransform((t) => ({ ...t, scale: Math.min(t.scale + 0.2, 3) }))}>+</button>
+        <button title="Alejar" onClick={() => setTransform((t) => ({ ...t, scale: Math.max(t.scale - 0.2, 0.4) }))}>−</button>
+        <button title="Centrar" onClick={() => setTransform({ x: width / 2, y: height / 2, scale: transform.scale })}>↱</button>
+        <label>
+          <input type="checkbox" checked={showGrid} onChange={(e) => {}} /> Rejilla
+        </label>
+        <label>
+          Tamaño: <input type="number" defaultValue={gridSize} min="20" max="100" step="5" />
+        </label>
+      </div>
+    </div>
+  );
+}

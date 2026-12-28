@@ -1,0 +1,29 @@
+{
+  "name": "backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create mesa-de-rol-dev",
+    "db:migrate": "wrangler d1 migrations apply mesa-de-rol-dev --local",
+    "db:migrate:remote": "wrangler d1 migrations apply mesa-de-rol-dev",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20240919.0",
+    "@types/bcryptjs": "^2.4.6",
+    "@typescript-eslint/eslint-plugin": "^8.0.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "eslint": "^9.9.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0",
+    "wrangler": "^3.70.0"
+  },
+  "dependencies": {
+    "hono": "^4.5.0",
+    "zod": "^3.23.0"
+  }
+}

@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+dist/
+build/
+*.local
+
+# IDE / editors
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Environment / secrets (never commit)
+.env
+.env.local
+.env.*.local
+.secrets
+
+# Wrangler / Cloudflare local dev
+.wrangler/
+dev.db
+dev.r2
+*.sqlite
+*.sqlite-journal
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Test coverage
+coverage/
+.nyc_output/
+
+# OS
+Thumbs.db
+ehthumbs.db
+desktop.ini

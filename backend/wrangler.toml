@@ -1,0 +1,34 @@
+name = "mesa-de-rol"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+
+# Durable Objects: un objeto por sala/partida
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+# D1: base de datos SQLite (usuarios, partidas, miembros, escenas, tokens, fichas, mensajes)
+[[d1_databases]]
+binding = "DB"
+database_name = "mesa-de-rol-dev"
+database_id = ""
+
+# R2: imágenes (mapas, tokens, avatares)
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "mesa-de-rol-images"
+
+# KV: caché y sesiones ligeras
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = ""
+
+# Variables de entorno (rellenar con wrangler secret, nunca en el repo)
+# JWT_SECRET = secreto para firmar JWTs
+# CORS_ORIGINS = orígenes permitidos (Vercel), separados por coma
+
+[vars]
+ENV = "development"
+
+[observability]
+enabled = true
