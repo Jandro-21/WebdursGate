@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependencias (workspaces)
+        run: npm install
+
+      - name: Lint backend
+        run: npm run lint --workspace=backend
+
+      - name: Typecheck backend (tsc)
+        run: npx tsc --noEmit
+        working-directory: ./backend
+
+      - name: Tests backend
+        run: npm run test --workspace=backend
+
+      - name: Lint frontend
+        run: npm run lint --workspace=frontend
+
+      - name: Tests frontend
+        run: npm run test --workspace=frontend
+
+      - name: Build frontend (Vite)
+        run: npm run build --workspace=frontend

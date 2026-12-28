@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "builds": [
+    {
+      "src": "frontend/package.json",
+      "use": "@vercel/vite",
+      "config": { "root": "frontend" }
+    }
+  ],
+  "routes": [
+    { "src": "/(.*)", "dest": "frontend/dist/index.html" }
+  ],
+  "env": {
+    "VITE_API_URL": "@mesa-de-rol-api-url",
+    "VITE_WS_URL": "@mesa-de-rol-ws-url"
+  }
+}

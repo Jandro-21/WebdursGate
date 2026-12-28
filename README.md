@@ -89,10 +89,57 @@ cp .env.example .env.local   # VITE_API_URL=http://127.0.0.1:8787
 npm run dev                  # vite, por defecto http://localhost:5173
 ```
 
-### 4. Despliegue
+### 4. Despliegue (producción)
 
-- Frontend: conectar el repo a Vercel, directorio raíz `frontend`, build `npm run build`, output `dist`.
-- Backend: `cd backend && npx wrangler deploy` (configura secretos con `wrangler secret put <NOMBRE>`).
+#### 4.1 Backend — Cloudflare Workers
+
+```bash
+cd backend
+# Subir secretos (nunca en el repo)
+npx wrangler secret put JWT_SECRET
+npx wrangler secret put CORS_ORIGINS   # ej. https://tu-app.vercel.app
+
+# Crear bucket R2 remoto (producción)
+npx wrangler r2 bucket create mesa-de-rol-images
+
+# Crear D1 remota y aplicar migraciones
+npx wrangler d1 create mesa-de-rol-prod   # anota el database_id
+# editar wrangler.toml con el database_id de la D1 remota
+npx wrangler d1 migrations apply mesa-de-rol-prod
+
+# Desplegar el Worker
+npx wrangler deploy
+```
+
+El Worker quedará disponible en su dominio `workers.dev` o dominio propio. Ese URL se configura como `VITE_API_URL`/`VITE_WS_URL` del frontend y como origen permitido en `CORS_ORIGINS`.
+
+#### 4.2 Frontend — Vercel
+
+Conectar el repositorio a Vercel:
+- Framework preset: Vite
+- Directorio raíz: `frontend`
+- Comando de build: `npm run build`
+- Directorio de salida: `dist`
+- Variables de entorno en Vercel: `VITE_API_URL` y `VITE_WS_URL` (apuntando al Worker desplegado)
+
+El archivo `vercel.json` en la raíz ya configura la ruta y el builder de Vite.
+
+#### 4.3 CORS
+
+El Worker valida el header `Origin` contra `CORS_ORIGINS` (separados por coma). Asegurarse de incluir el dominio de Vercel del frontend para que las peticiones REST y WebSocket funcionen.
+
+---
+
+## 0.3 — CI básica (GitHub Actions)
+
+`.github/workflows/ci.yml` corre en cada `push` a `master` y en cada PR:
+
+1. Instala dependencias (workspaces)
+2. Lint + typecheck (`tsc`) + tests del backend
+3. Lint + tests del frontend
+4. Build de producción del frontend (Vite)
+
+Si algún paso falla, el PR no se puede mezclar.
 
 ## Árbol de issues
 
