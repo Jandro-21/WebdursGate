@@ -10,18 +10,23 @@ class_name = "Room"
 # D1: base de datos SQLite (usuarios, partidas, miembros, escenas, tokens, fichas, mensajes)
 [[d1_databases]]
 binding = "DB"
-database_name = "mesa-de-rol-dev"
-database_id = ""
+database_name = "mesa-de-rol-prod"
+database_id = "68b9c15b-7021-49a2-88a1-f2ecc9ac53cd"
 
-# R2: imágenes (mapas, tokens, avatares)
-[[r2_buckets]]
-binding = "IMAGES"
-bucket_name = "mesa-de-rol-images"
+# Durable Objects migrations (plan gratuito: requiere new_sqlite_classes)
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+# R2: imágenes (mapas, tokens, avatares) - DESHABILITADO para despliegue gratuito
+# [[r2_buckets]]
+# binding = "IMAGES"
+# bucket_name = "mesa-de-rol-images"
 
 # KV: caché y sesiones ligeras
-[[kv_namespaces]]
-binding = "SESSIONS"
-id = ""
+# [[kv_namespaces]]
+# binding = "SESSIONS"
+# id = ""
 
 # Variables de entorno (rellenar con wrangler secret, nunca en el repo)
 # JWT_SECRET = secreto para firmar JWTs

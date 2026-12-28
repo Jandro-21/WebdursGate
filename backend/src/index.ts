@@ -522,3 +522,8 @@ export default new Hono<AppEnv>()
     const stub = env.ROOM.get(id);
     return stub.fetch(c.req.raw);
   });
+
+// ---------- Durable Objects ----------
+// Wrangler requiere que las clases de Durable Objects declaradas en wrangler.toml
+// se exporten desde el entry point.
+export { Room } from './room';

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Stage, Layer, Rect, Image, Text, Group, Line, Circle } from 'react-konva';
 import { useRoomStore } from '../store/roomStore';
-import { api, send } from '../services/ws';
+import { api } from '../services/api';
+import { send } from '../services/ws';
 import { screenToWorld, snapToGrid } from '../utils/coords';
 
 const GRID_COLOR = '#e5e7eb';
