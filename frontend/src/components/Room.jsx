@@ -9,6 +9,7 @@ import DiceRoller from './DiceRoller';
 import CharSheet from './CharSheet';
 import MembersList from './MembersList';
 import SceneSelector from './SceneSelector';
+import TokenCreator from './TokenCreator';
 
 export default function Room({ gameId, onLeave }) {
   const { user } = useAuthStore();
@@ -74,7 +75,6 @@ export default function Room({ gameId, onLeave }) {
           store.setTokens(msg.tokens || []);
           break;
         case 'error':
-          setError(msg.message);
           break;
         default:
           break;
@@ -106,6 +106,9 @@ export default function Room({ gameId, onLeave }) {
         <aside className="sidebar">
           <MembersList gameId={gameId} />
           {isMaster && <SceneSelector gameId={gameId} />}
+          {isMaster && store.sceneId && (
+            <TokenCreator gameId={gameId} sceneId={store.sceneId} />
+          )}
           <DiceRoller gameId={gameId} />
           <CharSheet gameId={gameId} />
         </aside>

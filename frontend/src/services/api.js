@@ -56,8 +56,7 @@ export const api = {
 
   // Tokens
   listTokens: (gameId, sceneId) => request(`/games/${gameId}/scenes/${sceneId}/tokens`),
-  createToken: (gameId, sceneId, body) => request(`/games/${gameId}/scenes/${sceneId}/tokens`, { method: 'POST', body: JSON.stringify(body) }),
-  updateToken: (gameId, sceneId, tokenId, body) => request(`/games/${gameId}/scenes/${sceneId}/tokens/${tokenId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  createToken: (gameId, sceneId, body) => request(`/games/${gameId}/scenes/${sceneId}/tokens`, { method: 'POST', body: JSON.stringify(body) }),  updateToken: (gameId, sceneId, tokenId, body) => request(`/games/${gameId}/scenes/${sceneId}/tokens/${tokenId}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteToken: (gameId, sceneId, tokenId) => request(`/games/${gameId}/scenes/${sceneId}/tokens/${tokenId}`, { method: 'DELETE' }),
 
   // Fichas
