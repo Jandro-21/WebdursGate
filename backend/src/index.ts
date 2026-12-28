@@ -24,7 +24,7 @@ import { Hono } from 'hono';
 import { signJwt, hashPassword, verifyPassword } from './auth';
 import {
   getUserByEmail, createUser, updateUser, createGame, addMember, listMembers, getGame,
-  listGamesForUser, listScenes, createScene, setActiveScene, listTokens,
+  listGamesForUser, listScenes, createScene, updateScene, setActiveScene, listTokens,
   createToken, updateToken, deleteToken, listSheets, createSheet, updateSheet,
   deleteSheet, linkSheetToToken, createMessage, listMessages, kickMember,
   transferMaster,
@@ -188,6 +188,18 @@ export default new Hono<AppEnv>()
     const { name, map_url } = await c.req.json<{ name?: string; map_url?: string }>();
     await createScene(env.DB, c.req.param('id'), name || 'Escena', map_url || null);
     return c.json({ ok: true });
+  })
+
+  .patch('/games/:id/scenes/:sceneId', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    if (game.master_id !== String(user.sub)) return c.json({ error: 'solo_el_maestro_edita_escenas' }, 403);
+    const patch = await c.req.json<{ name?: string; map_url?: string | null; grid_size?: number; show_grid?: boolean; snap?: boolean }>();
+    const res = await updateScene(env.DB, c.req.param('id'), c.req.param('sceneId'), String(user.sub), true, patch);
+    if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
+    return c.json({ ok: true, scene: res });
   })
 
   .post('/games/:id/scenes/:sceneId/activate', authMiddleware, async (c) => {

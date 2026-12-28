@@ -52,6 +52,7 @@ export const api = {
   listScenes: (gameId) => request(`/games/${gameId}/scenes`),
   createScene: (gameId, body) => request(`/games/${gameId}/scenes`, { method: 'POST', body: JSON.stringify(body) }),
   setActiveScene: (gameId, sceneId) => request(`/games/${gameId}/scenes/${sceneId}/activate`, { method: 'POST' }),
+  updateScene: (gameId, sceneId, body) => request(`/games/${gameId}/scenes/${sceneId}`, { method: 'PATCH', body: JSON.stringify(body) }),
 
   // Tokens
   listTokens: (gameId, sceneId) => request(`/games/${gameId}/scenes/${sceneId}/tokens`),

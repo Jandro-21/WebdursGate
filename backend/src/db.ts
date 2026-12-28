@@ -88,6 +88,22 @@ export async function createScene(db: DB, gameId: string, name: string, mapUrl: 
     .run();
 }
 
+export async function updateScene(db: DB, gameId: string, sceneId: string, requesterId: string, isMaster: boolean, patch: any) {
+  const scene = await db.prepare('SELECT * FROM scenes WHERE id = ? AND game_id = ?').bind(sceneId, gameId).first() as any;
+  if (!scene) return { error: 'not_found', status: 404 };
+  if (!isMaster) return { error: 'no_permission', status: 403 };
+  const fields: string[] = [];
+  const vals: any[] = [];
+  if (patch.name !== undefined) { fields.push('name = ?'); vals.push(patch.name); }
+  if (patch.map_url !== undefined) { fields.push('map_url = ?'); vals.push(patch.map_url); }
+  if (patch.grid_size !== undefined) { fields.push('grid_size = ?'); vals.push(patch.grid_size); }
+  if (patch.show_grid !== undefined) { fields.push('show_grid = ?'); vals.push(patch.show_grid ? 1 : 0); }
+  if (patch.snap !== undefined) { fields.push('snap = ?'); vals.push(patch.snap ? 1 : 0); }
+  if (fields.length === 0) return scene;
+  vals.push(sceneId, gameId);
+  return db.prepare(`UPDATE scenes SET ${fields.join(', ')} WHERE id = ? AND game_id = ? RETURNING *`).bind(...vals).first();
+}
+
 export async function setActiveScene(db: DB, gameId: string, sceneId: string) {
   await db.prepare('UPDATE scenes SET is_active = 0 WHERE game_id = ?').bind(gameId).run();
   return db.prepare('UPDATE scenes SET is_active = 1 WHERE id = ? AND game_id = ? RETURNING *').bind(sceneId, gameId).run();
