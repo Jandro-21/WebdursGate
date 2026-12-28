@@ -1,37 +1,49 @@
-import { useState, useEffect } from 'react';
-import { useRoomStore } from './store/roomStore';
-import { getToken, setToken, removeToken, isTokenExpired } from './services/auth';
-import { api, setAuthToken } from './services/api';
+import { useEffect, useState } from 'react';
+import { useAuthStore } from './store/authStore';
+import { api } from './services/api';
 import Login from './components/Login';
 import GameList from './components/GameList';
 import GameCreate from './components/GameCreate';
 import Room from './components/Room';
 
 export default function App() {
-  const [view, setView] = useState('auth'); // auth | lobby | room
-  const user = useRoomStore((s) => s.user);
+  const { isAuthenticated, loading, init, logout, user } = useAuthStore();
+  const [view, setView] = useState(isAuthenticated ? 'lobby' : 'auth');
 
+  // Inicializar sesión desde token guardado al montar
   useEffect(() => {
-    const t = getToken();
-    if (t && !isTokenExpired(t)) {
-      setToken(t);
-      api.setAuthToken(t);
+    init();
+  }, [init]);
+
+  // Cuando la sesión se resuelve, ajustar la vista
+  useEffect(() => {
+    if (!loading) {
+      setView(isAuthenticated ? 'lobby' : 'auth');
     }
-  }, []);
+  }, [isAuthenticated, loading]);
 
   const handleLogin = () => {
-    api.setAuthToken(getToken());
+    api.setAuthToken(getTokenFromStore());
     setView('lobby');
   };
 
   const handleLogout = () => {
-    removeToken();
-    api.clearAuthToken();
+    logout();
     setView('auth');
   };
 
+  if (loading) {
+    return (
+      <div className="login" style={{ justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <div className="login-card" style={{ textAlign: 'center' }}>
+          <h1>Cargando sesión...</h1>
+        </div>
+      </div>
+    );
+  }
+
   if (view === 'auth') return <Login onLogin={handleLogin} />;
-  if (view === 'lobby') return (
+  return (
     <div className="lobby">
       <header className="topbar">
         <h1>Mesa de rol</h1>
@@ -46,5 +58,9 @@ export default function App() {
       </main>
     </div>
   );
-  return <Room gameId="demo" onLeave={() => setView('lobby')} />;
+}
+
+function getTokenFromStore() {
+  // El token se lee directamente de localStorage vía el servicio de auth
+  return localStorage.getItem('mesa_de_rol_token');
 }

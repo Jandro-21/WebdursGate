@@ -1,40 +1,36 @@
 import { useState } from 'react';
-import { api } from '../services/api';
-import { setToken, removeToken } from '../services/auth';
+import { useAuthStore } from '../store/authStore';
 
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [mode, setMode] = useState('login'); // 'login' | 'register'
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const login = useAuthStore((s) => s.login);
+  const register = useAuthStore((s) => s.register);
+  const storeLoading = useAuthStore((s) => s.loading);
+  const error = useAuthStore((s) => s.error);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
-    setLoading(true);
+    setLoading(false);
     try {
       if (mode === 'login') {
-        const { token } = await api.login({ email, password });
-        setToken(token);
-        onLogin();
+        await login({ email, password });
       } else {
-        await api.register({ email, password, name });
-        const { token } = await api.login({ email, password });
-        setToken(token);
-        onLogin();
+        await register({ email, password, name });
       }
-    } catch (err) {
-      setError(err.data?.error || err.message || 'Error inesperado');
+      onLogin();
+    } catch {
+      // El store ya guarda el error; se muestra abajo
     } finally {
       setLoading(false);
     }
   };
 
   const handleLogout = () => {
-    removeToken();
-    api.clearAuthToken();
+    useAuthStore.getState().logout();
   };
 
   return (
@@ -58,8 +54,8 @@ export default function Login({ onLogin }) {
           <label>Contraseña</label>
           <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
           {error && <p className="error">{error}</p>}
-          <button type="submit" disabled={loading}>
-            {loading ? 'Procesando...' : mode === 'login' ? 'Entrar' : 'Crear cuenta'}
+          <button type="submit" disabled={loading || storeLoading}>
+            {loading || storeLoading ? 'Procesando...' : mode === 'login' ? 'Entrar' : 'Crear cuenta'}
           </button>
         </form>
         <p className="switch">
