@@ -320,3 +320,93 @@ export async function updateTokenStatus(db: DB, gameId: string, sceneId: string,
     .bind(JSON.stringify(statusEffects), tokenId, gameId, sceneId)
     .run();
 }
+
+// ---------- Niebla de guerra ----------
+
+export async function listFogOfWar(db: DB, gameId: string, sceneId: string) {
+  return db
+    .prepare('SELECT * FROM fog_of_war WHERE game_id = ? AND scene_id = ? ORDER BY created_at ASC')
+    .bind(gameId, sceneId)
+    .all() as Promise<{ results: any[] }>;
+}
+
+export async function createFogOfWar(db: DB, gameId: string, sceneId: string, name: string, x: number, y: number, radius: number, requesterId: string, isMaster: boolean) {
+  if (!isMaster) return { error: 'no_permission', status: 403 };
+  return db
+    .prepare(
+      "INSERT INTO fog_of_war (game_id, scene_id, name, x, y, radius) VALUES (?, ?, ?, ?, ?, ?) RETURNING *"
+    )
+    .bind(gameId, sceneId, name, x, y, radius)
+    .run();
+}
+
+export async function revealFogOfWar(db: DB, gameId: string, fogId: string, requesterId: string, isMaster: boolean) {
+  if (!isMaster) return { error: 'no_permission', status: 403 };
+  return db
+    .prepare('UPDATE fog_of_war SET revealed = 1 WHERE id = ? AND game_id = ? RETURNING *')
+    .bind(fogId, gameId)
+    .run();
+}
+
+// ---------- Biblioteca de mapas y tokens ----------
+
+export async function listLibrary(db: DB, ownerId: string) {
+  return db
+    .prepare('SELECT * FROM library WHERE owner_id = ? ORDER BY created_at DESC')
+    .bind(ownerId)
+    .all() as Promise<{ results: any[] }>;
+}
+
+export async function createLibraryItem(db: DB, ownerId: string, type: string, name: string, url: string, tags: string[]) {
+  return db
+    .prepare(
+      "INSERT INTO library (owner_id, type, name, url, tags) VALUES (?, ?, ?, ?, ?) RETURNING *"
+    )
+    .bind(ownerId, type, name, url, JSON.stringify(tags))
+    .run();
+}
+
+export async function deleteLibraryItem(db: DB, itemId: string, ownerId: string) {
+  return db
+    .prepare('DELETE FROM library WHERE id = ? AND owner_id = ?')
+    .bind(itemId, ownerId)
+    .run();
+}
+
+// ---------- Notas privadas del máster ----------
+
+export async function listMasterNotes(db: DB, gameId: string, requesterId: string, isMaster: boolean) {
+  if (!isMaster) return { error: 'no_permission', status: 403 };
+  return db
+    .prepare('SELECT * FROM master_notes WHERE game_id = ? ORDER BY updated_at DESC')
+    .bind(gameId)
+    .all() as Promise<{ results: any[] }>;
+}
+
+export async function createMasterNote(db: DB, gameId: string, title: string, content: string, requesterId: string, isMaster: boolean) {
+  if (!isMaster) return { error: 'no_permission', status: 403 };
+  return db
+    .prepare(
+      "INSERT INTO master_notes (game_id, title, content) VALUES (?, ?, ?) RETURNING *"
+    )
+    .bind(gameId, title, content)
+    .run();
+}
+
+export async function updateMasterNote(db: DB, gameId: string, noteId: string, title: string, content: string, requesterId: string, isMaster: boolean) {
+  if (!isMaster) return { error: 'no_permission', status: 403 };
+  return db
+    .prepare(
+      "UPDATE master_notes SET title = ?, content = ?, updated_at = unixepoch() WHERE id = ? AND game_id = ? RETURNING *"
+    )
+    .bind(title, content, noteId, gameId)
+    .run();
+}
+
+export async function deleteMasterNote(db: DB, gameId: string, noteId: string, requesterId: string, isMaster: boolean) {
+  if (!isMaster) return { error: 'no_permission', status: 403 };
+  return db
+    .prepare('DELETE FROM master_notes WHERE id = ? AND game_id = ?')
+    .bind(noteId, gameId)
+    .run();
+}

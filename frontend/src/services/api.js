@@ -66,6 +66,22 @@ export const api = {
   removeInitiative: (gameId, tokenId) => request(`/games/${gameId}/initiative/${tokenId}`, { method: 'DELETE' }),
   nextTurn: (gameId) => request(`/games/${gameId}/initiative/next`, { method: 'POST' }),
 
+  // Niebla de guerra
+  listFog: (gameId, sceneId) => request(`/games/${gameId}/scenes/${sceneId}/fog`),
+  createFog: (gameId, sceneId, body) => request(`/games/${gameId}/scenes/${sceneId}/fog`, { method: 'POST', body: JSON.stringify(body) }),
+  revealFog: (gameId, fogId) => request(`/games/${gameId}/fog/${fogId}/reveal`, { method: 'POST' }),
+
+  // Biblioteca
+  listLibrary: () => request('/library'),
+  createLibraryItem: (body) => request('/library', { method: 'POST', body: JSON.stringify(body) }),
+  deleteLibraryItem: (itemId) => request(`/library/${itemId}`, { method: 'DELETE' }),
+
+  // Notas privadas del máster
+  listMasterNotes: (gameId) => request(`/games/${gameId}/master-notes`),
+  createMasterNote: (gameId, body) => request(`/games/${gameId}/master-notes`, { method: 'POST', body: JSON.stringify(body) }),
+  updateMasterNote: (gameId, noteId, body) => request(`/games/${gameId}/master-notes/${noteId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteMasterNote: (gameId, noteId) => request(`/games/${gameId}/master-notes/${noteId}`, { method: 'DELETE' }),
+
   // Fichas
   listSheets: (gameId) => request(`/games/${gameId}/sheets`),
   createSheet: (gameId, body) => request(`/games/${gameId}/sheets`, { method: 'POST', body: JSON.stringify(body) }),

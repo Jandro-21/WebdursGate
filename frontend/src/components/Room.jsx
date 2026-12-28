@@ -15,6 +15,9 @@ import MeasureTool from './MeasureTool';
 import DrawTool from './DrawTool';
 import AreaTemplates from './AreaTemplates';
 import TokenStatus from './TokenStatus';
+import FogOfWar from './FogOfWar';
+import LibraryPanel from './LibraryPanel';
+import MasterNotes from './MasterNotes';
 
 export default function Room({ gameId, onLeave }) {
   const { user } = useAuthStore();
@@ -122,6 +125,13 @@ export default function Room({ gameId, onLeave }) {
           <MeasureTool gameId={gameId} sceneId={store.sceneId} gridSize={store.scene?.gridSize || 40} />
           <DrawTool gameId={gameId} sceneId={store.sceneId} />
           <AreaTemplates gameId={gameId} sceneId={store.sceneId} />
+          {isMaster && (
+            <>
+              <FogOfWar gameId={gameId} sceneId={store.sceneId} />
+              <MasterNotes gameId={gameId} />
+            </>
+          )}
+          <LibraryPanel />
           <DiceRoller gameId={gameId} />
           <CharSheet gameId={gameId} />
         </aside>

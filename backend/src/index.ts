@@ -28,7 +28,9 @@ import {
   createToken, updateToken, deleteToken, listSheets, createSheet, updateSheet,
   deleteSheet, linkSheetToToken, createMessage, listMessages, kickMember,
   transferMaster, listInitiative, setInitiative, removeInitiative, nextTurn,
-  updateTokenStatus,
+  updateTokenStatus, listFogOfWar, createFogOfWar, revealFogOfWar,
+  listLibrary, createLibraryItem, deleteLibraryItem,
+  listMasterNotes, createMasterNote, updateMasterNote, deleteMasterNote,
 } from './db';
 import { authMiddleware } from './middleware/auth';
 import type { AppEnv, Env } from './env';
@@ -408,6 +410,107 @@ export default new Hono<AppEnv>()
     const { content } = await c.req.json<{ content: string }>();
     if (!content) return c.json({ error: 'contenido_requerido' }, 400);
     await createMessage(env.DB, c.req.param('id'), String(user.sub), String(user.name || user.email), 'chat', content, null, false);
+    return c.json({ ok: true });
+  })
+
+  // ---------- Niebla de guerra ----------
+  .get('/games/:id/scenes/:sceneId/fog', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const { results } = await listFogOfWar(env.DB, c.req.param('id'), c.req.param('sceneId'));
+    return c.json(results);
+  })
+
+  .post('/games/:id/scenes/:sceneId/fog', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    if (game.master_id !== String(user.sub)) return c.json({ error: 'solo_el_maestro_maneja_niebla' }, 403);
+    const { name, x, y, radius } = await c.req.json<{ name?: string; x?: number; y?: number; radius?: number }>();
+    const res = await createFogOfWar(env.DB, c.req.param('id'), c.req.param('sceneId'), name || 'Zona oculta', x ?? 0, y ?? 0, radius ?? 60, String(user.sub), true);
+    if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
+    return c.json({ ok: true, fog: res });
+  })
+
+  .post('/games/:id/fog/:fogId/reveal', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    if (game.master_id !== String(user.sub)) return c.json({ error: 'solo_el_maestro_revela_niebla' }, 403);
+    const res = await revealFogOfWar(env.DB, c.req.param('id'), c.req.param('fogId'), String(user.sub), true);
+    if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
+    return c.json({ ok: true });
+  })
+
+  // ---------- Biblioteca ----------
+  .get('/library', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const { results } = await listLibrary(env.DB, String(user.sub));
+    return c.json(results);
+  })
+
+  .post('/library', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const { type, name, url, tags } = await c.req.json<{ type?: string; name?: string; url?: string; tags?: string[] }>();
+    if (!type || !name || !url) return c.json({ error: 'tipo_nombre_url_requeridos' }, 400);
+    const res = await createLibraryItem(env.DB, String(user.sub), type, name, url, tags || []);
+    return c.json({ ok: true, item: res });
+  })
+
+  .delete('/library/:itemId', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    await deleteLibraryItem(env.DB, c.req.param('itemId'), String(user.sub));
+    return c.json({ ok: true });
+  })
+
+  // ---------- Notas privadas del máster ----------
+  .get('/games/:id/master-notes', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    if (game.master_id !== String(user.sub)) return c.json({ error: 'solo_el_maestro_ve_notas' }, 403);
+    const res = await listMasterNotes(env.DB, c.req.param('id'), String(user.sub), true);
+    if ('error' in res) return c.json({ error: res.error }, (res.status ?? 400) as any);
+    return c.json(res.results);
+  })
+
+  .post('/games/:id/master-notes', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    if (game.master_id !== String(user.sub)) return c.json({ error: 'solo_el_maestro_escribe_notas' }, 403);
+    const { title, content } = await c.req.json<{ title?: string; content?: string }>();
+    const res = await createMasterNote(env.DB, c.req.param('id'), title || '', content || '', String(user.sub), true);
+    if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
+    return c.json({ ok: true, note: res });
+  })
+
+  .patch('/games/:id/master-notes/:noteId', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    if (game.master_id !== String(user.sub)) return c.json({ error: 'solo_el_maestro_edita_notas' }, 403);
+    const { title, content } = await c.req.json<{ title?: string; content?: string }>();
+    const res = await updateMasterNote(env.DB, c.req.param('id'), c.req.param('noteId'), title || '', content || '', String(user.sub), true);
+    if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
+    return c.json({ ok: true, note: res });
+  })
+
+  .delete('/games/:id/master-notes/:noteId', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const game = await getGame(env.DB, c.req.param('id'));
+    if (!game) return c.json({ error: 'partida_no_encontrada' }, 404);
+    if (game.master_id !== String(user.sub)) return c.json({ error: 'solo_el_maestro_borra_notas' }, 403);
+    const res = await deleteMasterNote(env.DB, c.req.param('id'), c.req.param('noteId'), String(user.sub), true);
+    if (res?.error) return c.json({ error: res.error }, (res.status ?? 400) as any);
     return c.json({ ok: true });
   })
 
