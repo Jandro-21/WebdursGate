@@ -23,7 +23,7 @@
 import { Hono } from 'hono';
 import { signJwt, hashPassword, verifyPassword } from './auth';
 import {
-  getUserByEmail, createUser, createGame, addMember, listMembers, getGame,
+  getUserByEmail, createUser, updateUser, createGame, addMember, listMembers, getGame,
   listGamesForUser, listScenes, createScene, setActiveScene, listTokens,
   createToken, updateToken, deleteToken, listSheets, createSheet, updateSheet,
   deleteSheet, linkSheetToToken, createMessage, listMessages, kickMember,
@@ -91,6 +91,15 @@ export default new Hono<AppEnv>()
     const userRow = await getUserByEmail(env.DB, String(user.email));
     if (!userRow) return c.json({ error: 'usuario_no_encontrado' }, 404);
     return c.json({ id: userRow.id, email: userRow.email, name: userRow.name, avatar_url: userRow.avatar_url });
+  })
+
+  .patch('/auth/me', authMiddleware, async (c) => {
+    const env = c.env as unknown as Env;
+    const user = c.get('user');
+    const { name, avatar_url } = await c.req.json<{ name?: string; avatar_url?: string | null }>();
+    const updated = await updateUser(env.DB, String(user.sub), { name, avatar_url });
+    if (!updated) return c.json({ error: 'usuario_no_encontrado' }, 404);
+    return c.json({ id: updated.id, email: updated.email, name: updated.name, avatar_url: updated.avatar_url });
   })
 
   // ---------- Partidas ----------

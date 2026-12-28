@@ -89,6 +89,20 @@ export const useAuthStore = create(
         clearAuthToken();
         set({ user: null, token: null, isAuthenticated: false, loading: false, error: null });
       },
+
+      updateProfile: async (patch) => {
+        set({ loading: true, error: null });
+        try {
+          const updated = await api.patch('/auth/me', patch);
+          const user = { ...get().user, ...updated };
+          set({ user, loading: false, error: null });
+          return user;
+        } catch (err) {
+          const msg = err.data?.error || err.message || 'Error al actualizar perfil';
+          set({ error: msg, loading: false });
+          throw err;
+        }
+      },
     }),
     {
       name: 'mesa-de-rol-auth', // clave de localStorage

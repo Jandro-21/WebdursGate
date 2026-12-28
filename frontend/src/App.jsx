@@ -4,6 +4,7 @@ import { api } from './services/api';
 import Login from './components/Login';
 import GameList from './components/GameList';
 import GameCreate from './components/GameCreate';
+import Perfil from './components/Perfil';
 import Room from './components/Room';
 
 export default function App() {
@@ -55,6 +56,7 @@ export default function App() {
       <main>
         <GameCreate onCreated={() => setView('room')} />
         <GameList onJoin={(gameId) => setView('room')} />
+        <Perfil />
       </main>
     </div>
   );

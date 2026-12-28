@@ -10,6 +10,19 @@ export async function getUserByEmail(db: DB, email: string) {
   >;
 }
 
+export async function updateUser(db: DB, userId: string, patch: { name?: string; avatar_url?: string | null }) {
+  const fields: string[] = [];
+  const vals: any[] = [];
+  if (patch.name !== undefined) { fields.push('name = ?'); vals.push(patch.name); }
+  if (patch.avatar_url !== undefined) { fields.push('avatar_url = ?'); vals.push(patch.avatar_url); }
+  if (fields.length === 0) return null;
+  vals.push(userId);
+  return db
+    .prepare(`UPDATE users SET ${fields.join(', ')} WHERE id = ? RETURNING id, email, name, avatar_url`)
+    .bind(...vals)
+    .first() as Promise<{ id: string; email: string; name: string; avatar_url?: string | null } | null>;
+}
+
 export async function createUser(db: DB, email: string, passwordHash: string, name: string) {
   return db
     .prepare(
