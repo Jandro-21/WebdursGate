@@ -28,6 +28,7 @@ const WORKER_GLOBALS = {
 
 export default [
   js.configs.recommended,
+  { ignores: ['scripts/**'] },
   {
     files: ['**/*.ts'],
     languageOptions: {

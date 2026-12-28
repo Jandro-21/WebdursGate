@@ -41,19 +41,44 @@ WebDursGate/
 npm install
 ```
 
-### 2. Backend (Cloudflare Workers)
+### 2. Backend (Cloudflare Workers + wrangler dev)
 
-Crea la base de datos D1 local y los buckets/ KV:
+Crea los recursos locales y levanta el Worker:
 
 ```bash
 cd backend
-npm run db:create   # wrangler d1 create mesa-de-rol-dev
-npm run db:migrate  # wrangler d1 migrations apply
-cp .env.example .env.local   # rellena los secretos locales
-npm run dev         # wrangler dev
+
+# 2.1 Variables de entorno locales (secretos nunca en el repo)
+cp .dev.vars.example .dev.vars   # edita JWT_SECRET y CORS_ORIGINS
+
+# 2.2 Base de datos D1 local (SQLite)
+npm run db:create   # wrangler d1 create mesa-de-rol-dev  (una sola vez)
+npm run db:migrate  # wrangler d1 migrations apply --local
+
+# 2.3 Bucket R2 local para imágenes (mapas, tokens, avatares)
+# wrangler crea el bucket automáticamente al hacer wrangler dev con el binding IMAGES.
+# Para crear el bucket remoto (producción): wrangler r2 bucket create mesa-de-rol-images
+
+# 2.4 Sembrar datos de ejemplo (opcional, para probar sin front completo)
+npm run db:seed
+
+# 2.5 Levantar el Worker en local (http://127.0.0.1:8787)
+npm run dev         # wrangler dev  (habilita hibernación de Durable Objects)
 ```
 
-El Worker expone la API REST y el endpoint de WebSockets (Durable Object).
+El Worker expone la API REST (`/api/...`) y el endpoint de WebSockets
+(`/ws/rooms/:gameId` → Durable Object por sala, con hibernación).
+Socket.IO no se usa; solo WebSocket nativo.
+
+#### Scripts útiles de D1
+
+| Script | Qué hace |
+|--------|----------|
+| `npm run db:create` | Crea la base de datos D1 local |
+| `npm run db:migrate` | Aplica migraciones a la D1 local |
+| `npm run db:migrate:remote` | Aplica migraciones a la D1 remota |
+| `npm run db:seed` | Crea usuario/partida/escena/token de prueba |
+| `npm run db:reset` | Borra y recrea todo desde cero (local) |
 
 ### 3. Frontend (Vite + React)
 

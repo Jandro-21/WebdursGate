@@ -1,0 +1,8 @@
+# Variables de entorno para desarrollo local (wrangler dev)
+# Copiar a .dev.vars y rellenar valores. NUNCA commitear .dev.vars.
+
+# Secreto para firmar JWTs (mínimo 32 caracteres)
+JWT_SECRET=cambiar_por_un_secreto_fuerte_de_al_menos_32_caracteres
+
+# Orígenes CORS permitidos (Vercel frontend + localhost)
+CORS_ORIGINS=http://localhost:5173,https://tu-front.vercel.app
